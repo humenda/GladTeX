@@ -1,7 +1,9 @@
 # pylint: disable=too-many-public-methods,import-error,too-few-public-methods,missing-docstring,unused-variable
 import unittest
-from gleetex.typesetting import LaTeXDocument
+from unittest.mock import patch
+
 import gleetex.typesetting as typesetting
+from gleetex.typesetting import LaTeXDocument
 
 
 class test_typesetting(unittest.TestCase):
@@ -37,6 +39,27 @@ class test_typesetting(unittest.TestCase):
         self.assertRaises(ValueError, doc.set_encoding, 'utf66')
         # the following passes (assertRaisesNot)
         doc.set_encoding('utf-8')
+
+    def test_that_neutral_and_unset_locales_count_as_english(self):
+        for loc in [('C', 'UTF-8'), ('POSIX', None), (None, None)]:
+            with patch('locale.getlocale', return_value=loc):
+                self.assertEqual(typesetting.guess_language(), 'en', loc)
+
+    def test_that_language_code_is_taken_from_locale(self):
+        with patch('locale.getlocale', return_value=('de_DE', 'UTF-8')):
+            self.assertEqual(typesetting.guess_language(), 'de')
+
+    def test_that_t1_fontenc_is_used_with_c_locale(self):
+        doc = LaTeXDocument('f00')
+        doc.set_encoding('utf-8')
+        with patch('locale.getlocale', return_value=('C', 'UTF-8')):
+            self.assertIn(r'\usepackage[T1]{fontenc}', str(doc))
+
+    def test_that_language_without_t1_support_raises(self):
+        doc = LaTeXDocument('f00')
+        doc.set_encoding('utf-8')
+        with patch('locale.getlocale', return_value=('ja_JP', 'UTF-8')):
+            self.assertRaises(ValueError, str, doc)
 
     def test_that_latex_maths_env_is_used(self):
         doc = LaTeXDocument('f00')

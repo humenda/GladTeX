@@ -12,6 +12,20 @@ import re
 
 from . import unicode
 
+# locales without language; English fits their ASCII character set
+NEUTRAL_LOCALES = ('C', 'POSIX')
+
+
+def guess_language():
+    """Return language code of current locale, e.g. 'de'.
+
+    Fall back to 'en' for unset and language-neutral locales such as C.UTF-8.
+    """
+    language = locale.getlocale()[0]
+    if not language or language in NEUTRAL_LOCALES:
+        return 'en'
+    return language.split('_')[0]
+
 FORMATTING_COMMANDS = [
     '\\ ',
     '\\,',
@@ -302,35 +316,24 @@ class LaTeXDocument:
         return self.__displaymath
 
     def _get_encoding_preamble(self):
-        # first check whether there are umlauts within the formula and if so, an
-        # encoding has been set
+        """Return fontenc preamble fitting encoding and locale language."""
+        # umlauts in formula require encoding
         if any(ord(ch) > 128 for ch in self.__equation) and not self.__replace_nonascii:
             if not self.__encoding:
                 raise ValueError(
-                    (
-                        'No encoding set, but non-ascii characters '
-                        'present. Please specify an encoding.'
-                    )
+                    'No encoding set, but non-ascii characters '
+                    'present. Please specify an encoding.'
                 )
         encoding_preamble = ''
         if self.__encoding:
-            # try to guess language and hence character set (fontenc)
-            language = locale.getlocale()
-            if language and language[0]:  # extract just the language code
-                language = language[0].split('_')[0]
-            if not language or not language[0]:
-                language = 'en'
-            # check whether language on computer is within T1 and hence whether
-            # it should be loaded; I know that this can be a misleading
-            # assumption, but there's no better way that I know of
-            if language in ['fr', 'es', 'it', 'de', 'nl', 'ro', 'en']:
+            # locale language decides whether T1 fits; misleading at times,
+            # but no better source known
+            if guess_language() in ['fr', 'es', 'it', 'de', 'nl', 'ro', 'en']:
                 encoding_preamble += '\n\\usepackage[T1]{fontenc}'
             else:
                 raise ValueError(
-                    (
-                        'Language not supported by T1 fontenc '
-                        'encoding; please report this to the GladTeX project.'
-                    )
+                    'Language not supported by T1 fontenc '
+                    'encoding; please report this to the GladTeX project.'
                 )
         return encoding_preamble
 
