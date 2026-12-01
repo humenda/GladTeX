@@ -230,8 +230,7 @@ class Main:
         )
         cmd.add_argument(
             'input',
-            help='Input .htex file with LaTeX '
-            'formulas (if omitted or -, stdin will be read)',
+            help='Input .htex file with LaTeX formulas; use - to read from stdin',
         )
         return cmd.parse_args(args)
 
@@ -583,18 +582,34 @@ class Main:
         self.exit(msg, 91)
 
 
+def get_command_line_args(argv, environ):
+    """Return command-line arguments, taking `GLADTEX_ARGS` into account.
+
+    Pandoc passes the output format as only argument to a filter. Hence a set
+    `GLADTEX_ARGS` replaces `argv` and selects Pandoc filter mode: `-P` is
+    added and the input is read from stdin.
+
+    >>> get_command_line_args(["gladtex", "doc.htex"], {})
+    ['doc.htex']
+    >>> get_command_line_args(["gladtex", "html"], {"GLADTEX_ARGS": "-d img"})
+    ['-P', '-d', 'img', '-']
+    """
+    if "GLADTEX_ARGS" not in environ:
+        return argv[1:]
+    args = shlex.split(environ["GLADTEX_ARGS"])
+    if "-P" not in args:
+        args = ["-P", *args]
+    if args[-1] != "-":
+        args.append("-")
+    return args
+
+
 def main():
     """Entry point for setuptools."""
     # enable multiprocessing on Windows, see python docs
     multiprocessing.freeze_support()
     m = Main()
-    # run as pandoc filter?
-    args = sys.argv[1:]  # fallback if no environment variable set
-    if 'GLADTEX_ARGS' in os.environ:
-        args = shlex.split(os.environ['GLADTEX_ARGS'])
-        if '-P' not in args:
-            args = ['-P'] + args
-    m.run([sys.argv[0]] + args)
+    m.run([sys.argv[0], *get_command_line_args(sys.argv, os.environ)])
 
 
 if __name__ == '__main__':

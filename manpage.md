@@ -37,7 +37,7 @@ Pandoc.
 # OPTIONS
 
 **INPUT FILE NAME**
-:   Input .htex file with LaTeX formulas (if omitted or -, stdin will be read).
+:   Input .htex file with LaTeX formulas; use `-` to read from stdin.
 
 **-h** **--help**
 :   Show this help message and exit.

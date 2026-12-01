@@ -8,7 +8,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from gleetex import cachedconverter
-from gleetex.__main__ import Main
+from gleetex.__main__ import Main, get_command_line_args
 from gleetex.pandoc import ast as pandoc_ast
 
 
@@ -232,3 +232,44 @@ class MainTest(TestCase):
             placeholder["c"][1][0]["c"],
             [{"t": "Str", "c": "[LaTeX error]"}],
         )
+
+
+class GetCommandLineArgsTest(TestCase):
+    """Test argument selection between `argv` and `GLADTEX_ARGS`."""
+
+    def test_argv_used_without_environment_variable(self):
+        """Return `argv` without the program name."""
+        self.assertEqual(
+            get_command_line_args(["gladtex", "-d", "img", "a.htex"], {}),
+            ["-d", "img", "a.htex"],
+        )
+
+    def test_empty_variable_implies_filter_mode_and_stdin(self):
+        """Read Pandoc AST from stdin for empty `GLADTEX_ARGS`."""
+        self.assertEqual(
+            get_command_line_args(["gladtex", "html"], {"GLADTEX_ARGS": ""}),
+            ["-P", "-"],
+        )
+
+    def test_options_get_stdin_input_appended(self):
+        """Append stdin input to options, ignoring Pandoc's format argument."""
+        self.assertEqual(
+            get_command_line_args(
+                ["gladtex", "html"], {"GLADTEX_ARGS": '-d "img dir" --epub'}
+            ),
+            ["-P", "-d", "img dir", "--epub", "-"],
+        )
+
+    def test_explicit_filter_switch_and_stdin_kept(self):
+        """Add neither `-P` nor `-` twice."""
+        self.assertEqual(
+            get_command_line_args(["gladtex", "html"], {"GLADTEX_ARGS": "-P -d img -"}),
+            ["-P", "-d", "img", "-"],
+        )
+
+    def test_arguments_parse_in_filter_mode(self):
+        """Parse arguments without an error about a missing input."""
+        args = get_command_line_args(["gladtex", "html"], {"GLADTEX_ARGS": "-d img"})
+        options = Main()._parse_args(args)
+        self.assertTrue(options.pandocfilter)
+        self.assertEqual(options.input, "-")
