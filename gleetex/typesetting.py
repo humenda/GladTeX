@@ -7,24 +7,9 @@ typeset LaTeX formulas in a more readable way as alternate description of the
 resulting image."""
 
 import inspect
-import locale
 import re
 
 from . import unicode
-
-# locales without language; English fits their ASCII character set
-NEUTRAL_LOCALES = ('C', 'POSIX')
-
-
-def guess_language():
-    """Return language code of current locale, e.g. 'de'.
-
-    Fall back to 'en' for unset and language-neutral locales such as C.UTF-8.
-    """
-    language = locale.getlocale()[0]
-    if not language or language in NEUTRAL_LOCALES:
-        return 'en'
-    return language.split('_')[0]
 
 FORMATTING_COMMANDS = [
     '\\ ',
@@ -316,26 +301,20 @@ class LaTeXDocument:
         return self.__displaymath
 
     def _get_encoding_preamble(self):
-        """Return fontenc preamble fitting encoding and locale language."""
+        """Return fontenc preamble if an encoding is set.
+
+        Raise ValueError for non-ASCII characters without encoding.
+        """
         # umlauts in formula require encoding
         if any(ord(ch) > 128 for ch in self.__equation) and not self.__replace_nonascii:
             if not self.__encoding:
                 raise ValueError(
-                    'No encoding set, but non-ascii characters '
-                    'present. Please specify an encoding.'
+                    "No encoding set, but non-ascii characters "
+                    "present. Please specify an encoding."
                 )
-        encoding_preamble = ''
         if self.__encoding:
-            # locale language decides whether T1 fits; misleading at times,
-            # but no better source known
-            if guess_language() in ['fr', 'es', 'it', 'de', 'nl', 'ro', 'en']:
-                encoding_preamble += '\n\\usepackage[T1]{fontenc}'
-            else:
-                raise ValueError(
-                    'Language not supported by T1 fontenc '
-                    'encoding; please report this to the GladTeX project.'
-                )
-        return encoding_preamble
+            return "\n\\usepackage[T1]{fontenc}"
+        return ""
 
     def set_fontsize(self, size_in_pt):
         """Set fontsize in pt, 12 pt by default."""
@@ -407,6 +386,8 @@ class LaTeXDocument:
             {color_body}
             % tightpage must be last, see its package docs
             \\usepackage[active,textmath,displaymath,tightpage]{{preview}}\n
+            % abort if font lacks a character, instead of omitting it silently
+            \\tracinglostchars=3
             \\begin{{document}}\n
             \\noindent%
             \\begin{{preview}}{{%s

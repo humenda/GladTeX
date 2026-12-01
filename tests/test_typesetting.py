@@ -40,26 +40,28 @@ class test_typesetting(unittest.TestCase):
         # the following passes (assertRaisesNot)
         doc.set_encoding('utf-8')
 
-    def test_that_neutral_and_unset_locales_count_as_english(self):
-        for loc in [('C', 'UTF-8'), ('POSIX', None), (None, None)]:
-            with patch('locale.getlocale', return_value=loc):
-                self.assertEqual(typesetting.guess_language(), 'en', loc)
+    def test_that_t1_fontenc_is_used_with_any_locale(self):
+        """Load T1 fontenc independently of the locale."""
+        doc = LaTeXDocument("f00")
+        doc.set_encoding("utf-8")
+        for loc in [
+            ("C", "UTF-8"),
+            (None, None),
+            ("pl_PL", "UTF-8"),
+            ("ja_JP", "UTF-8"),
+        ]:
+            with patch("locale.getlocale", return_value=loc):
+                self.assertIn(r"\usepackage[T1]{fontenc}", str(doc), loc)
 
-    def test_that_language_code_is_taken_from_locale(self):
-        with patch('locale.getlocale', return_value=('de_DE', 'UTF-8')):
-            self.assertEqual(typesetting.guess_language(), 'de')
+    def test_that_no_fontenc_is_used_without_encoding(self):
+        """Omit fontenc for ASCII formulas without encoding."""
+        self.assertNotIn("fontenc", str(LaTeXDocument("f00")))
 
-    def test_that_t1_fontenc_is_used_with_c_locale(self):
-        doc = LaTeXDocument('f00')
-        doc.set_encoding('utf-8')
-        with patch('locale.getlocale', return_value=('C', 'UTF-8')):
-            self.assertIn(r'\usepackage[T1]{fontenc}', str(doc))
-
-    def test_that_language_without_t1_support_raises(self):
-        doc = LaTeXDocument('f00')
-        doc.set_encoding('utf-8')
-        with patch('locale.getlocale', return_value=('ja_JP', 'UTF-8')):
-            self.assertRaises(ValueError, str, doc)
+    def test_that_lost_characters_are_errors(self):
+        """Make TeX abort on characters missing from the font."""
+        preamble, body = str(LaTeXDocument("f00")).split(r"\begin{document}")
+        self.assertIn("\\tracinglostchars=3\n", preamble)
+        self.assertNotIn("tracinglostchars", body)
 
     def test_that_latex_maths_env_is_used(self):
         doc = LaTeXDocument('f00')
