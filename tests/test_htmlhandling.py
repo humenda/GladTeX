@@ -135,6 +135,21 @@ class HtmlparserTest(unittest.TestCase):
         formula = self.p.get_data()[0]
         self.assertEqual(formula[-1], 'a>b')
 
+    def test_distinct_html_entities_keep_their_values(self):
+        """Unescape each entity to its own value."""
+        self.p.feed("<eq>1 &amp; x &lt; 0 &gt; y</eq>")
+        self.assertEqual(self.p.get_data()[0][-1], "1 & x < 0 > y")
+
+    def test_numeric_html_entities_are_unescaped(self):
+        """Unescape decimal and hexadecimal character references."""
+        self.p.feed("<eq>a &#60; b &#x3C; c &#X3e; d</eq>")
+        self.assertEqual(self.p.get_data()[0][-1], "a < b < c > d")
+
+    def test_html_entities_are_unescaped_once(self):
+        """Keep an escaped entity as literal entity text."""
+        self.p.feed("<eq>&amp;lt;</eq>")
+        self.assertEqual(self.p.get_data()[0][-1], "&lt;")
+
     def test_displaymath_is_recognized(self):
         self.p.feed(
             '<eq env="displaymath">\\sum\limits_{n=1}^{e^i} a^nl^n</eq>')
